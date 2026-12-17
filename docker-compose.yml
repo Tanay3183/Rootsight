@@ -1,0 +1,66 @@
+name: rootsight
+
+networks:
+  rootsight-edge:
+    driver: bridge
+  # Strictly internal network so databases and telemetry stores stay unreachable from outside
+  rootsight-internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  postgres_data:
+  redis_data:
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: rootsight-nginx
+    restart: unless-stopped
+    ports:
+      - "${NGINX_HTTP_PORT:-8080}:80"
+    volumes:
+      - ./infrastructure/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - rootsight-edge
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz | grep -q ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: rootsight-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-rootsight}
+      POSTGRES_USER: ${POSTGRES_USER:-rootsight}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_postgres_dev}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - rootsight-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rootsight} -d ${POSTGRES_DB:-rootsight}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  redis:
+    image: redis:7-alpine
+    container_name: rootsight-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - rootsight-internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
