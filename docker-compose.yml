@@ -153,3 +153,100 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+
+  sample-api-gateway:
+    build:
+      context: ./sample-app
+      args:
+        SERVICE: api-gateway
+    container_name: rootsight-sample-api-gateway
+    restart: unless-stopped
+    environment:
+      PORT: ":8080"
+      ORDER_SERVICE_URL: http://sample-order:8080
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${SAMPLE_OTLP_ENDPOINT:-http://otel-collector:4318}
+      OTEL_RESOURCE_ATTRIBUTES: rootsight.project_id=${SAMPLE_PROJECT_ID:-demo-project},deployment.environment=local
+    ports:
+      - "127.0.0.1:${SAMPLE_GATEWAY_PORT:-8090}:8080"
+    networks:
+      - rootsight-edge
+      - rootsight-internal
+    depends_on:
+      - otel-collector
+      - sample-order
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  sample-order:
+    build:
+      context: ./sample-app
+      args:
+        SERVICE: order
+    container_name: rootsight-sample-order
+    restart: unless-stopped
+    environment:
+      PORT: ":8080"
+      INVENTORY_SERVICE_URL: http://sample-inventory:8080
+      PAYMENT_SERVICE_URL: http://sample-payment:8080
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${SAMPLE_OTLP_ENDPOINT:-http://otel-collector:4318}
+      OTEL_RESOURCE_ATTRIBUTES: rootsight.project_id=${SAMPLE_PROJECT_ID:-demo-project},deployment.environment=local
+    networks:
+      - rootsight-internal
+    depends_on:
+      - otel-collector
+      - sample-inventory
+      - sample-payment
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  sample-payment:
+    build:
+      context: ./sample-app
+      args:
+        SERVICE: payment
+    container_name: rootsight-sample-payment
+    restart: unless-stopped
+    environment:
+      PORT: ":8080"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${SAMPLE_OTLP_ENDPOINT:-http://otel-collector:4318}
+      OTEL_RESOURCE_ATTRIBUTES: rootsight.project_id=${SAMPLE_PROJECT_ID:-demo-project},deployment.environment=local
+    networks:
+      - rootsight-internal
+    depends_on:
+      - otel-collector
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  sample-inventory:
+    build:
+      context: ./sample-app
+      args:
+        SERVICE: inventory
+    container_name: rootsight-sample-inventory
+    restart: unless-stopped
+    environment:
+      PORT: ":8080"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${SAMPLE_OTLP_ENDPOINT:-http://otel-collector:4318}
+      OTEL_RESOURCE_ATTRIBUTES: rootsight.project_id=${SAMPLE_PROJECT_ID:-demo-project},deployment.environment=local
+    networks:
+      - rootsight-internal
+    depends_on:
+      - otel-collector
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
