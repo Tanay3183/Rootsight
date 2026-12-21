@@ -23,9 +23,7 @@ type Controller struct {
 	ballast [][]byte
 }
 
-func NewController() *Controller {
-	return &Controller{}
-}
+func NewController() *Controller { return &Controller{} }
 
 func (c *Controller) Snapshot() Config {
 	c.mu.RLock()
@@ -34,26 +32,19 @@ func (c *Controller) Snapshot() Config {
 }
 
 func (c *Controller) Update(next Config) {
-	if next.DelayMs < 0 {
-		next.DelayMs = 0
-	}
-	if next.DBDelayMs < 0 {
-		next.DBDelayMs = 0
-	}
-	if next.ErrorRate < 0 {
-		next.ErrorRate = 0
-	} else if next.ErrorRate > 1 {
-		next.ErrorRate = 1
-	}
-	if next.MemoryMB < 0 {
-		next.MemoryMB = 0
-	} else if next.MemoryMB > 512 {
-		next.MemoryMB = 512
-	}
+	next.DelayMs = max(0, next.DelayMs)
+	next.DBDelayMs = max(0, next.DBDelayMs)
+	next.ErrorRate = min(max(0, next.ErrorRate), 1)
+	next.MemoryMB = min(max(0, next.MemoryMB), 512)
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
+	prevMB := c.cfg.MemoryMB
 	c.cfg = next
+	if next.MemoryMB == prevMB {
+		return
+	}
 	if next.MemoryMB == 0 {
 		c.ballast = nil
 		runtime.GC()
@@ -71,13 +62,11 @@ func (c *Controller) Update(next Config) {
 }
 
 func (c *Controller) WaitHTTPDelay(ctx context.Context) error {
-	ms := c.Snapshot().DelayMs
-	return sleepContext(ctx, time.Duration(ms)*time.Millisecond)
+	return sleepContext(ctx, time.Duration(c.Snapshot().DelayMs)*time.Millisecond)
 }
 
 func (c *Controller) WaitDBDelay(ctx context.Context) error {
-	ms := c.Snapshot().DBDelayMs
-	return sleepContext(ctx, time.Duration(ms)*time.Millisecond)
+	return sleepContext(ctx, time.Duration(c.Snapshot().DBDelayMs)*time.Millisecond)
 }
 
 func (c *Controller) ShouldFail() bool {
