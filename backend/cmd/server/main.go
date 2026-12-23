@@ -13,6 +13,7 @@ import (
 	"github.com/Tanay3183/Rootsight/backend/internal/auth"
 	"github.com/Tanay3183/Rootsight/backend/internal/database"
 	"github.com/Tanay3183/Rootsight/backend/internal/httpx"
+	"github.com/Tanay3183/Rootsight/backend/internal/projects"
 )
 
 func main() {
@@ -46,6 +47,9 @@ func main() {
 
 	authSvc := auth.NewService(pool, jwtSecret)
 	authSvc.RegisterRoutes(mux)
+
+	projectsSvc := projects.NewService(pool, authSvc, os.Getenv("API_KEY_PEPPER"))
+	projectsSvc.RegisterRoutes(mux)
 
 	port := os.Getenv("BACKEND_PORT")
 	if port == "" {
