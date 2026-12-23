@@ -14,6 +14,7 @@ import (
 	"github.com/Tanay3183/Rootsight/backend/internal/database"
 	"github.com/Tanay3183/Rootsight/backend/internal/httpx"
 	"github.com/Tanay3183/Rootsight/backend/internal/projects"
+	"github.com/Tanay3183/Rootsight/backend/internal/telemetry"
 )
 
 func main() {
@@ -51,10 +52,14 @@ func main() {
 	projectsSvc := projects.NewService(pool, authSvc, os.Getenv("API_KEY_PEPPER"))
 	projectsSvc.RegisterRoutes(mux)
 
-	port := os.Getenv("BACKEND_PORT")
-	if port == "" {
-		port = "8081"
-	}
+	telemetrySvc := telemetry.NewService(telemetry.NewPostgresResolver(pool), authSvc, telemetry.Config{
+		PrometheusURL: envOr("PROMETHEUS_URL", "http://prometheus:9090"),
+		LokiURL:       envOr("LOKI_URL", "http://loki:3100"),
+		TempoURL:      envOr("TEMPO_URL", "http://tempo:3200"),
+	})
+	telemetrySvc.RegisterRoutes(mux)
+
+	port := envOr("BACKEND_PORT", "8081")
 	srv := &http.Server{
 		Addr:              ":" + port,
 		Handler:           mux,
@@ -81,4 +86,11 @@ func main() {
 			logger.Error("shutdown error", "error", err.Error())
 		}
 	}
+}
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
 }
