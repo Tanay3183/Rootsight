@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/Tanay3183/Rootsight/backend/internal/httpx"
@@ -43,7 +42,7 @@ type Service struct {
 	db        *pgxpool.Pool
 	jwtSecret []byte
 	tokenTTL  time.Duration
-	limiter   *rateLimiter
+	limiter   *httpx.RateLimiter
 }
 
 func NewService(db *pgxpool.Pool, jwtSecret string) *Service {
@@ -51,7 +50,7 @@ func NewService(db *pgxpool.Pool, jwtSecret string) *Service {
 		db:        db,
 		jwtSecret: []byte(jwtSecret),
 		tokenTTL:  24 * time.Hour,
-		limiter:   newRateLimiter(15, time.Minute),
+		limiter:   httpx.NewRateLimiter(15, time.Minute),
 	}
 }
 
@@ -234,7 +233,7 @@ func (s *Service) handleRegister(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) handleLogin(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow(clientIP(r)) {
+	if !s.limiter.Allow(clientIP(r)) {
 		httpx.WriteError(w, http.StatusTooManyRequests, "too many login attempts")
 		return
 	}
@@ -307,38 +306,6 @@ func (s *Service) handleMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"user": u, "memberships": memberships})
-}
-
-type rateEntry struct {
-	count   int
-	resetAt time.Time
-}
-
-type rateLimiter struct {
-	mu     sync.Mutex
-	limit  int
-	window time.Duration
-	hits   map[string]rateEntry
-}
-
-func newRateLimiter(limit int, window time.Duration) *rateLimiter {
-	return &rateLimiter{limit: limit, window: window, hits: make(map[string]rateEntry)}
-}
-
-func (l *rateLimiter) allow(key string) bool {
-	now := time.Now()
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	e := l.hits[key]
-	if now.After(e.resetAt) {
-		e = rateEntry{count: 0, resetAt: now.Add(l.window)}
-	}
-	if e.count >= l.limit {
-		return false
-	}
-	e.count++
-	l.hits[key] = e
-	return true
 }
 
 func clientIP(r *http.Request) string {

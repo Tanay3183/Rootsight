@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 )
 
 func TestPasswordHashAndCheck(t *testing.T) {
@@ -61,19 +60,5 @@ func TestRequireAuthMiddleware(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200 with valid token, got %d", rec.Code)
-	}
-}
-
-func TestRateLimiter(t *testing.T) {
-	l := newRateLimiter(2, 50*time.Millisecond)
-	if !l.allow("1.2.3.4") || !l.allow("1.2.3.4") {
-		t.Fatal("expected first two requests to pass")
-	}
-	if l.allow("1.2.3.4") {
-		t.Fatal("expected third request to be blocked")
-	}
-	time.Sleep(60 * time.Millisecond)
-	if !l.allow("1.2.3.4") {
-		t.Fatal("expected request to pass after window reset")
 	}
 }
